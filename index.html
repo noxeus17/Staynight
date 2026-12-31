@@ -16,35 +16,63 @@ html,body{margin:0;height:100%;background:#0c1022;color:#e8f0ff;font-family:syst
 #bar{height:4px;background:#ff5a8a;width:0;margin-bottom:8px}
 button{display:block;width:100%;margin-top:8px;padding:12px;text-align:left;font:15px system-ui;color:inherit;background:#232c57;border:1px solid #4a5aa8;border-radius:8px}
 button:disabled{opacity:.4}
+#ph{position:fixed;inset:0;background:#000b;display:none;place-items:center;z-index:5}
+#frame{width:min(320px,92%);height:min(580px,90%);background:#0f1430;border:8px solid #05060c;border-radius:34px;padding:14px;overflow:auto}
+#openph{width:auto;margin:0 12px 6px;padding:6px 14px;align-self:flex-start}
+#ph img{max-width:100%}
+#tv{position:absolute;inset:36px 12px 12px;border:6px solid #05060c;border-radius:14px;background:#111a3a center/cover;display:none;flex-direction:column;justify-content:space-between;text-align:center;overflow:auto}
+#tv div{padding:6px;background:#000a}
+#tv button{display:inline-block;width:auto;margin:0 6px;padding:6px 14px}
 p{margin:0 0 6px;line-height:1.5}b{color:#ffd27a}
 </style></head><body>
 <div id="app"><div id="hud"></div><div id="inv"></div>
-<div id="scene"><div id="loc"></div><div id="face"></div></div>
+<button id="openph">📱 Ponsel</button>
+<div id="scene"><div id="loc"></div><div id="tv"></div><div id="face"></div></div>
 <div id="box"></div></div>
+<div id="ph"><div id="frame"></div></div>
 <script>
 /* GANTI ASET DI SINI. Contoh: kantor:'aset/kantor.jpg'. Kosong = tampilan/musik bawaan. */
 const BG={kantor:'',jalan:'',bar:'',pasar:'',polisi:'',lab:'',atap:''};
 const BGM={kantor:'',jalan:'',bar:'',pasar:'',polisi:'',lab:'',atap:''};
+/* 7 siaran TV: [nama, ikon, isi, gambar] */
+const TV=[
+['Berita Nusa','🔥','SIARAN UTAMA: Helix, pembuat humanoid berkecerdasan buatan, diserang massa setelah gelombang protes. Gedungnya terbakar. Perusahaan ditutup dan proyek dibatalkan.',''],
+['Cuaca','🌧️','Hujan asam sampai besok pagi. Warga Distrik Bawah diminta memakai pelindung.',''],
+['Iklan','🤖','Iklan lama yang lupa dicabut: "Helix. Teman yang mirip manusia."',''],
+['Debat','🎙️','"Kalau mesin bisa meniru wajah kita, siapa yang bisa kita percaya?"',''],
+['Kriminal','🚓','Polisi menolak berkomentar soal laporan orang hilang yang meningkat.',''],
+['Musik','🎷','Seorang penyanyi membawakan jaz pelan di bawah lampu ungu.',''],
+['Kanal 7','📺','Hanya semut. Sekilas terdengar suaramu sendiri: "...Unit tujuh..."','']];
+const GALERI={bima:'',dua:'',kamera:''}; /* foto di galeri ponsel */
 const WAJAH={Arga:'',Nara:'',Oren:'',Kiro:'',Darmo:'',Ratri:'',Bima:''};
 /* warna latar, nada dasar BGM, jeda nada (ms) */
 const MOOD={kantor:['#23305c',220,700],jalan:['#0f4c5c',196,450],bar:['#5c1f52',247,380],pasar:['#5c3d0f',262,320],polisi:['#24405c',175,600],lab:['#0f5c46',147,800],atap:['#5c0f24',131,300]};
 
 /* ADEGAN. c: [teks, tujuan, efek]. efek: hp, uang, dapat, butuh, petunjuk, menit */
 const S={
-awal:{bg:'kantor',loc:'Kantor detektif, Distrik 9, Nusa Vanta',x:[['','Hujan asam mengetuk jendela. Iklan hologram menyala di antara menara. Kepalamu sakit, dan tiga hari terakhir kosong.'],['Nara','Detektif Arga? Kakakku Bima hilang. Dia bilang cuma Anda yang bisa dipercaya.'],['Nara','Fajar nanti Helix membersihkan Distrik Bawah. Temukan dia sebelum jam 06.00.']],
+tv:{bg:'kantor',tv:1,loc:'Kantor Arga, siang hari',x:[['','Arga bersandar di kursi, kaki di meja, rokok di bibir, menonton TV.']],
+ c:[['📞 Angkat telepon','awal',{petunjuk:1,menit:5}],['Abaikan saja','awal',{menit:60}]]},
+awal:{bg:'kantor',loc:'Kantor detektif, Distrik 9, Nusa Vanta',x:[['','Ketukan di pintu. Hujan asam mengetuk jendela. Iklan hologram menyala di antara menara. Kepalamu sakit, dan tiga hari terakhir kosong.'],['','Kau Arga "Asap" Wiratama: santai, perokok berat, agak berantakan, karismatik, dan terkenal karena memecahkan ratusan kasus.'],['Arga','Duduk dulu, Nona. Santai. Kasus sulit tidak lari gara-gara satu batang rokok.'],['Nara','Detektif Arga? Kakakku Bima hilang. Dia bilang cuma Anda yang bisa dipercaya.'],['Nara','Fajar nanti Helix membersihkan Distrik Bawah. Temukan dia sebelum jam 06.00 besok.']],
  c:[['Terima, minta uang muka','jalan',{uang:150,dapat:'Foto Bima'}],['Terima tanpa bayaran','jalan',{dapat:'Foto Bima',petunjuk:1}],['Tanya kapan terakhir ia melihatmu','nara',{menit:15}]]},
 nara:{bg:'kantor',loc:'Kantor detektif',x:[['Nara','Tiga malam lalu. Suara Anda... waktu itu sedikit lebih berat.'],['Arga','(Kenapa aku bisa melihat ingatannya saat menatap matanya?)']],
  c:[['Ambil kasusnya','jalan',{dapat:'Foto Bima',petunjuk:1}]]},
-jalan:{bg:'jalan',loc:'Jalan Neon',x:[['','Drone patroli melintas. Di saku mantelmu ada kartu bar "Lentera" dengan noda gelap.']],
- c:[['Ke Bar Lentera','bar',{menit:30}],['Ke Pasar Sirkuit','pasar',{menit:45}],['Ke kantor polisi','polisi',{menit:40}]]},
+jalan:{bg:'jalan',loc:'Jalan Neon',x:[['','Drone patroli melintas. Kau menyalakan rokok. Ke mana sekarang?']],
+ m:{x:[['','Malam turun. Neon menyala, dan sudut yang tadi mati mulai hidup.']]},
+ c:[['Bar Lentera','bar',{menit:30}],['Pasar Sirkuit','pasar',{menit:45}],['Kantor polisi','polisi',{menit:40}],['Gang belakang Lentera','gang',{menit:20}],['Kantormu','meja',{menit:30}],['Stasiun tua, loker 47','loker',{menit:30}]]},
+gang:{bg:'jalan',loc:'Gang belakang Lentera',x:[['','Hanya sampah basah dan pipa bocor. Tidak ada apa-apa.']],
+ c:[['Kembali','jalan',{}]],
+ m:{x:[['','Dalam gelap, sebuah layar berkedip di balik tong. Ponsel retak milik Bima.']],c:[['Ambil ponselnya','jalan',{dapat:'Ponsel Bima'}],['Kembali','jalan',{}]]}},
+meja:{bg:'kantor',loc:'Kantormu',x:[['Arga','Puntung rokok, gelas kopi, berkas berserakan. Rapi menurut standarku.']],
+ c:[['Kembali','jalan',{}]],
+ m:{x:[['','Cahaya neon dari jendela jatuh miring, memperlihatkan celah di bawah meja. Ada kotak rokok dan secarik kertas: "Kalau ada yang memakai wajahku, percayai Bima."']],c:[['Simpan kertas itu','jalan',{dapat:'Surat Arga',petunjuk:2}],['Kembali','jalan',{}]]}},
 bar:{bg:'bar',loc:'Bar Lentera',x:[['Oren','Arga! Berani juga kembali. Kemarin kau bertengkar dengan orang yang wajahnya persis kau.']],
  c:[['Bayar informasinya (100)','pasar',{uang:-100,dapat:'Kunci loker',petunjuk:1}],['Ancam dia','pasar',{hp:-25,menit:20}],['Tatap matanya, baca masa lalunya','pasar',{hp:-10,petunjuk:1}]]},
 pasar:{bg:'pasar',loc:'Pasar Sirkuit',x:[['Kiro','Cari Bima? Dia beli pemutus sinyal dariku. Katanya, ada yang bisa memakai wajah siapa saja.']],
- c:[['Beli stimpak (60)','loker',{uang:-60,dapat:'Stimpak'}],['Bantu Kiro kabur dari drone','loker',{hp:-20,uang:80,dapat:'Pemutus sinyal'}],['Langsung pergi','loker',{menit:10}]]},
+ c:[['Beli stimpak (60)','loker',{uang:-60,dapat:'Stimpak'}],['Bantu Kiro kabur dari drone','loker',{hp:-20,uang:80,dapat:'Pemutus sinyal'}],['Langsung pergi','loker',{menit:10}],['Kembali ke jalan','jalan',{}]]},
 polisi:{bg:'polisi',loc:'Markas Polisi',x:[['Darmo','Bima? Lupakan. Helix membayar kami untuk tidak mencari. Kau sendiri terlihat... berbeda.']],
- c:[['Curi berkas kasus','loker',{hp:-20,dapat:'Berkas Cermin',petunjuk:2}],['Suap Darmo (120)','loker',{uang:-120,dapat:'Berkas Cermin',petunjuk:1}],['Pamit','loker',{menit:15}]]},
+ c:[['Curi berkas kasus','loker',{hp:-20,dapat:'Berkas Cermin',petunjuk:2}],['Suap Darmo (120)','loker',{uang:-120,dapat:'Berkas Cermin',petunjuk:1}],['Pamit','loker',{menit:15}],['Kembali ke jalan','jalan',{}]]},
 loker:{bg:'jalan',loc:'Stasiun tua, loker 47',x:[['','Di depanmu loker 47. Tanganmu hafal letaknya.']],
- c:[['Buka dengan kunci','rekam',{butuh:'Kunci loker',dapat:'Rekaman',petunjuk:2}],['Bongkar paksa','rekam',{hp:-30,dapat:'Rekaman',petunjuk:1,menit:20}],['Ikuti sinyal ke Lab Helix','lab',{menit:30}]]},
+ c:[['Buka dengan kunci','rekam',{butuh:'Kunci loker',dapat:'Rekaman',petunjuk:2}],['Bongkar paksa','rekam',{hp:-30,dapat:'Rekaman',petunjuk:1,menit:20}],['Ikuti sinyal ke Lab Helix','lab',{menit:30}],['Kembali ke jalan','jalan',{}]]},
 rekam:{bg:'jalan',loc:'Stasiun tua',x:[['','Rekaman: dua Arga berdiri berhadapan. Satu memohon. Yang lain tidak berhenti.'],['Arga','Itu... suaraku. Keduanya.']],
  c:[['Cari jawaban di Lab Helix','lab',{menit:30}]]},
 lab:{bg:'lab',loc:'Lab Helix, ruang Cermin',x:[['Ratri','Selamat pulang, Unit M-7. Kau kutugaskan meniru Detektif Arga: suara, sikap, wajahnya.'],['Ratri','Kau membaca masa lalunya terlalu dalam. Kau ingin jadi satu-satunya Arga. Lalu kau membunuhnya, dan pikiranmu menghapus semuanya.'],['','Ingatan itu kembali. Tanganmu gemetar.']],
@@ -60,7 +88,7 @@ telat:{bg:'jalan',loc:'Akhir: Fajar',end:1,x:[['','Pukul 06.00. Pembersihan dimu
 };
 
 const $=i=>document.getElementById(i);
-let st,cur,i,menit,left,max,started=false,ac,audio,loop,note='';
+let ch,dering,sc,done,buka,st,cur,i,menit,left,max,started=false,ac,audio,loop,note='';
 function music(k){
  clearInterval(loop);if(audio)audio.pause();
  if(BGM[k]){audio=new Audio(BGM[k]);audio.loop=true;audio.play().catch(()=>{});return}
@@ -68,42 +96,94 @@ function music(k){
  loop=setInterval(()=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=j%4?'sine':'triangle';o.frequency.value=f*n[j++%n.length]/(j%4==1?2:1);g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.08,t+.05);g.gain.exponentialRampToValueAtTime(.001,t+1.2);o.connect(g).connect(ac.destination);o.start();o.stop(t+1.3)},ms);
 }
 function hud(){
- const m=(1320+Math.floor(menit))%1440,z=n=>String(n).padStart(2,'0');
+ const m=(780+Math.floor(menit))%1440,z=n=>String(n).padStart(2,'0');
  $('hud').innerHTML=`<span>🕒 ${z(m/60|0)}.${z(m%60)}</span><span>❤️ ${st.hp}</span><span>💰 ${st.uang}</span><span>🔎 ${st.petunjuk}</span>`;
  $('inv').innerHTML='🎒 '+(st.inv.join(', ')||'kosong');
  if(st.inv.includes('Stimpak')){const b=document.createElement('a');b.textContent='Pakai stimpak';b.href='#';b.onclick=e=>{e.preventDefault();st.hp=Math.min(100,st.hp+40);st.inv.splice(st.inv.indexOf('Stimpak'),1);hud()};$('inv').append(b)}
 }
+const malam=()=>menit>=300;
+function layar(judul,isi,tombol){
+ const f=$('frame');f.innerHTML=`<p>${$('hud').firstChild.textContent}</p><h3>${judul}</h3>${isi}`;
+ for(const[t,fn]of tombol){const b=document.createElement('button');b.textContent=t;b.onclick=fn;f.append(b)}
+}
+const tutup=()=>$('ph').style.display='none';
+const foto=(k,emoji,ket)=>`<p>${GALERI[k]?`<img src="${GALERI[k]}">`:`<span style="font-size:48px">${emoji}</span>`}<br>${ket}</p>`;
+function beranda(){
+ const t=[['💬 Pesan',()=>app('pesan')],['🖼️ Galeri',()=>app('galeri')],['📝 Memo',()=>app('memo')],['⏰ Alarm',()=>app('alarm')]];
+ if(st.inv.includes('Ponsel Bima'))t.push(['📱 Periksa ponsel Bima',()=>buka?bima():pin('')]);
+ layar('Ponsel Arga','',[...t,['Tutup',tutup]]);
+}
+function app(a){
+ const punya=st.inv.includes('Foto Bima');
+ const isi={pesan:'<p><b>Oren:</b> Utang rokokmu 40. Dan kemarin kau aneh sekali.</p><p><b>Nomor tak dikenal:</b> Kau bukan dia.</p>',
+ galeri:(punya?foto('bima','🧑','Foto Bima. Di belakangnya tertulis: "Ultah Nara, 1709".'):'')+foto('dua','👥','Foto buram, tiga malam lalu. Dua pria bermantel sama.'),
+ memo:'<p>Beli rokok. Cuci mantel (nodanya tidak mau hilang).</p><p>Orang sering meninggalkan sesuatu di gang setelah gelap.</p>',
+ alarm:'<p>Pasang alarm lalu tidur. Waktu akan melompat.</p>'}[a];
+ const t=[];
+ if(a=='alarm'){const lompat=m=>{menit+=m;tutup();go(menit>=1020?'telat':cur)};
+  if(!malam())t.push(['Bangunkan jam 18.00',()=>lompat(300-menit)]);
+  t.push(['Bangunkan 1 jam lagi',()=>lompat(60)])}
+ layar(a[0].toUpperCase()+a.slice(1),isi,[...t,['Kembali',beranda]]);
+}
+function pin(p){
+ if(p.length==4){if(p=='1709'){buka=true;st.petunjuk+=2;hud();return bima()}return layar('PIN salah','',[['Coba lagi',()=>pin('')],['Kembali',beranda]])}
+ layar('Ponsel Bima terkunci',`<h2>${p.padEnd(4,'•')}</h2>`,[...'1234567890'].map(n=>[n,()=>pin(p+n)]).concat([['Kembali',beranda]]));
+}
+function bima(){
+ layar('Ponsel Bima','<p><b>Pesan ke Nara (belum terkirim):</b> Aku melihat dua Arga. Salah satunya tidak bangun lagi.</p><p><b>Memo:</b> Helix, Proyek Cermin, Unit M-7.</p>'+foto('kamera','📸','Galeri: wajahmu, berdiri di atas tubuh berwajah sama.')+'<p><b>Alarm:</b> 05.00, "naik ke atap Helix".</p>',[['Kembali',beranda]]);
+}
+function siaran(){
+ const[n,ik,isi,img]=TV[ch],t=$('tv');t.style.display='flex';t.style.backgroundImage=img?`url('${img}')`:'';
+ t.innerHTML=`<div><b>CH ${ch+1}: ${n}</b></div><span style="font-size:36px">${img?'':ik}</span><div>${isi}<br></div>`;
+ for(const[l,d]of[['◀ CH',6],['CH ▶',1]]){const b=document.createElement('button');b.textContent=l;b.onclick=()=>{ch=(ch+d)%7;siaran()};t.lastChild.append(b)}
+}
+function televisi(){
+ ch=0;siaran();
+ dering=setTimeout(function bunyi(){
+  if(cur!='tv')return;
+  const p=document.createElement('p');p.textContent='📞 Telepon berdering...';$('box').append(p);
+  sc.c.forEach(c=>btn(c[0],()=>{const angkat=c[2].petunjuk;pick(c);note=`<p><i>${angkat?'Suara perempuan: "Kakakku hilang. Aku ke kantormu sekarang."':'Kau biarkan berdering. Satu jam kemudian, si penelepon datang sendiri.'}</i></p>`;line()}));
+  max=left=25;
+  if(ac){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=900;g.gain.value=.08;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.6)}
+ },10000);
+}
 function go(k){
- const old=cur&&S[cur].bg;cur=k;i=0;left=0;const s=S[k];
+ const old=cur&&S[cur].bg;clearTimeout(dering);$('tv').style.display='none';cur=k;i=0;left=0;sc=malam()&&S[k].m?{...S[k],...S[k].m}:S[k];const s=sc;
+ $('scene').style.filter=malam()?'brightness(.7)':'brightness(1.3)';
  $('scene').style.background=BG[s.bg]?`url('${BG[s.bg]}') center/cover`:`linear-gradient(#0c1022,${MOOD[s.bg][0]})`;
  $('loc').textContent=s.loc;if(old!=s.bg)music(s.bg);line();
 }
 function line(){
- const s=S[cur],[who,text]=s.x[i],f=$('face'),name=who||'';
+ const s=sc,[who,text]=s.x[i],f=$('face'),name=who||'';
  f.style.display=who?'grid':'none';f.style.backgroundImage=WAJAH[name]?`url('${WAJAH[name]}')`:'';f.textContent=WAJAH[name]?'':name[0]||'';
  $('box').innerHTML=`<div id="bar"></div>${note}<p>${who?`<b>${who}:</b> `:''}${text}</p>`;note='';
+ if(s.tv){televisi();return hud()}
  if(i<s.x.length-1)btn('Lanjut',()=>{i++;line()});
  else if(s.end)btn('Main lagi',start);
- else{s.c.forEach(c=>{const e=c[2],no=(e.butuh&&!st.inv.includes(e.butuh))||(e.uang<0&&st.uang<-e.uang);btn(c[0]+(no?' (belum bisa)':''),()=>pick(c),no)});max=left=25}
+ else{s.c.forEach((c,n)=>{const e=c[2],sudah=done.has(cur+n+c[0]),no=sudah||(e.butuh&&!st.inv.includes(e.butuh))||(e.uang<0&&st.uang<-e.uang);btn(c[0]+(sudah?' (sudah)':no?' (belum bisa)':''),()=>pick(c),no)});max=left=25}
  hud();
 }
 function btn(t,fn,off){const b=document.createElement('button');b.textContent=t;b.disabled=off;b.onclick=fn;$('box').append(b)}
-function pick([,to,e],late){
+function pick([t,to,e],late){
+ if(e.dapat||e.uang||e.petunjuk)done.add(cur+sc.c.findIndex(c=>c[0]==t)+t);
  left=0;st.hp+=e.hp||0;st.uang+=e.uang||0;st.petunjuk+=e.petunjuk||0;menit+=e.menit||15;
  if(e.dapat&&!st.inv.includes(e.dapat))st.inv.push(e.dapat);
  const r=[];if(late)r.push('Kamu terlalu lama, keadaan memutuskan untukmu');if(e.hp)r.push('HP '+e.hp);if(e.uang)r.push('Uang '+(e.uang>0?'+':'')+e.uang);if(e.dapat)r.push('Dapat '+e.dapat);if(e.petunjuk)r.push('Petunjuk bertambah');
  note=r.length?`<p><i>${r.join(' · ')}</i></p>`:'';
- go(st.hp<=0?'mati':menit>=480&&!S[to].end?'telat':to);
+ go(st.hp<=0?'mati':menit>=1020&&!S[to].end?'telat':to);
 }
-function start(){st={hp:100,uang:100,petunjuk:0,inv:[]};menit=0;cur=null;note='';go('awal')}
+function start(){done=new Set();buka=false;$('ph').style.display='none';st={hp:100,uang:100,petunjuk:0,inv:[]};menit=0;cur=null;note='';go('tv')}
 setInterval(()=>{
- if(!started||S[cur].end)return;
+ if(!started||S[cur].end){$('openph').style.display='none';return}
+ $('openph').style.display='block';
  menit+=.05; /* 1 detik = setengah menit game */
- if(menit>=480){go('telat');return}
- if(left>0){left-=.1;const b=$('bar');if(b)b.style.width=left/max*100+'%';
-  if(left<=0){const ok=S[cur].c.filter(c=>!c[2].butuh&&!(c[2].uang<0));const c=ok[ok.length-1];pick([c[0],c[1],{...c[2],hp:(c[2].hp||0)-5}],true)}}
+ if(menit>=1020){go('telat');return}
+ if(left>0&&$('ph').style.display!='grid'){left-=.1;const b=$('bar');if(b)b.style.width=left/max*100+'%';
+  if(left<=0){const ok=sc.c.filter((c,n)=>!c[2].butuh&&!(c[2].uang<0)&&!done.has(cur+n+c[0]));const c=ok[ok.length-1];pick([c[0],c[1],{...c[2],hp:(c[2].hp||0)-5}],true)}}
  if(Math.round(menit*20)%10==0)hud();
 },100);
+$('openph').onclick=()=>{hud();beranda();$('ph').style.display='grid'};
+$('openph').style.display='none';
 $('box').innerHTML='<h2>Cermin Hujan</h2><p>Kota Nusa Vanta, 2089. Waktu terus berjalan, dan setiap keputusan berakibat.</p>';
 btn('Mulai penyelidikan',()=>{try{ac=new AudioContext()}catch(e){}started=true;start()});
 </script></body></html>
