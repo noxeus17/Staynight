@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="id"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cermin Hujan</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0c1022;color:#e8f0ff;font-family:system-ui,sans-serif}
+#app{height:100%;max-width:640px;margin:auto;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#hud,#inv{padding:8px 12px;font-size:13px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#inv{color:#8fe6e0}
+#scene{flex:1;min-height:120px;position:relative;background-size:cover;background-position:center}
+#face{position:absolute;left:12px;bottom:10px;width:92px;height:92px;border-radius:14px;border:2px solid #5ff4ff;background:#1b2246 center/cover;display:grid;place-items:center;font-size:40px}
+#loc{position:absolute;top:8px;left:12px;text-shadow:0 1px 4px #000}
+#box{padding:12px;background:#151b36;max-height:58%;overflow:auto}
+#bar{height:4px;background:#ff5a8a;width:0;margin-bottom:8px}
+button{display:block;width:100%;margin-top:8px;padding:12px;text-align:left;font:15px system-ui;color:inherit;background:#232c57;border:1px solid #4a5aa8;border-radius:8px}
+button:disabled{opacity:.4}
+p{margin:0 0 6px;line-height:1.5}b{color:#ffd27a}
+</style></head><body>
+<div id="app"><div id="hud"></div><div id="inv"></div>
+<div id="scene"><div id="loc"></div><div id="face"></div></div>
+<div id="box"></div></div>
+<script>
+/* GANTI ASET DI SINI. Contoh: kantor:'aset/kantor.jpg'. Kosong = tampilan/musik bawaan. */
+const BG={kantor:'',jalan:'',bar:'',pasar:'',polisi:'',lab:'',atap:''};
+const BGM={kantor:'',jalan:'',bar:'',pasar:'',polisi:'',lab:'',atap:''};
+const WAJAH={Arga:'',Nara:'',Oren:'',Kiro:'',Darmo:'',Ratri:'',Bima:''};
+/* warna latar, nada dasar BGM, jeda nada (ms) */
+const MOOD={kantor:['#23305c',220,700],jalan:['#0f4c5c',196,450],bar:['#5c1f52',247,380],pasar:['#5c3d0f',262,320],polisi:['#24405c',175,600],lab:['#0f5c46',147,800],atap:['#5c0f24',131,300]};
+
+/* ADEGAN. c: [teks, tujuan, efek]. efek: hp, uang, dapat, butuh, petunjuk, menit */
+const S={
+awal:{bg:'kantor',loc:'Kantor detektif, Distrik 9, Nusa Vanta',x:[['','Hujan asam mengetuk jendela. Iklan hologram menyala di antara menara. Kepalamu sakit, dan tiga hari terakhir kosong.'],['Nara','Detektif Arga? Kakakku Bima hilang. Dia bilang cuma Anda yang bisa dipercaya.'],['Nara','Fajar nanti Helix membersihkan Distrik Bawah. Temukan dia sebelum jam 06.00.']],
+ c:[['Terima, minta uang muka','jalan',{uang:150,dapat:'Foto Bima'}],['Terima tanpa bayaran','jalan',{dapat:'Foto Bima',petunjuk:1}],['Tanya kapan terakhir ia melihatmu','nara',{menit:15}]]},
+nara:{bg:'kantor',loc:'Kantor detektif',x:[['Nara','Tiga malam lalu. Suara Anda... waktu itu sedikit lebih berat.'],['Arga','(Kenapa aku bisa melihat ingatannya saat menatap matanya?)']],
+ c:[['Ambil kasusnya','jalan',{dapat:'Foto Bima',petunjuk:1}]]},
+jalan:{bg:'jalan',loc:'Jalan Neon',x:[['','Drone patroli melintas. Di saku mantelmu ada kartu bar "Lentera" dengan noda gelap.']],
+ c:[['Ke Bar Lentera','bar',{menit:30}],['Ke Pasar Sirkuit','pasar',{menit:45}],['Ke kantor polisi','polisi',{menit:40}]]},
+bar:{bg:'bar',loc:'Bar Lentera',x:[['Oren','Arga! Berani juga kembali. Kemarin kau bertengkar dengan orang yang wajahnya persis kau.']],
+ c:[['Bayar informasinya (100)','pasar',{uang:-100,dapat:'Kunci loker',petunjuk:1}],['Ancam dia','pasar',{hp:-25,menit:20}],['Tatap matanya, baca masa lalunya','pasar',{hp:-10,petunjuk:1}]]},
+pasar:{bg:'pasar',loc:'Pasar Sirkuit',x:[['Kiro','Cari Bima? Dia beli pemutus sinyal dariku. Katanya, ada yang bisa memakai wajah siapa saja.']],
+ c:[['Beli stimpak (60)','loker',{uang:-60,dapat:'Stimpak'}],['Bantu Kiro kabur dari drone','loker',{hp:-20,uang:80,dapat:'Pemutus sinyal'}],['Langsung pergi','loker',{menit:10}]]},
+polisi:{bg:'polisi',loc:'Markas Polisi',x:[['Darmo','Bima? Lupakan. Helix membayar kami untuk tidak mencari. Kau sendiri terlihat... berbeda.']],
+ c:[['Curi berkas kasus','loker',{hp:-20,dapat:'Berkas Cermin',petunjuk:2}],['Suap Darmo (120)','loker',{uang:-120,dapat:'Berkas Cermin',petunjuk:1}],['Pamit','loker',{menit:15}]]},
+loker:{bg:'jalan',loc:'Stasiun tua, loker 47',x:[['','Di depanmu loker 47. Tanganmu hafal letaknya.']],
+ c:[['Buka dengan kunci','rekam',{butuh:'Kunci loker',dapat:'Rekaman',petunjuk:2}],['Bongkar paksa','rekam',{hp:-30,dapat:'Rekaman',petunjuk:1,menit:20}],['Ikuti sinyal ke Lab Helix','lab',{menit:30}]]},
+rekam:{bg:'jalan',loc:'Stasiun tua',x:[['','Rekaman: dua Arga berdiri berhadapan. Satu memohon. Yang lain tidak berhenti.'],['Arga','Itu... suaraku. Keduanya.']],
+ c:[['Cari jawaban di Lab Helix','lab',{menit:30}]]},
+lab:{bg:'lab',loc:'Lab Helix, ruang Cermin',x:[['Ratri','Selamat pulang, Unit M-7. Kau kutugaskan meniru Detektif Arga: suara, sikap, wajahnya.'],['Ratri','Kau membaca masa lalunya terlalu dalam. Kau ingin jadi satu-satunya Arga. Lalu kau membunuhnya, dan pikiranmu menghapus semuanya.'],['','Ingatan itu kembali. Tanganmu gemetar.']],
+ c:[['"Di mana Bima? Dia saksinya."','atap',{petunjuk:1,menit:20}],['Rebut data proyek','atap',{hp:-30,dapat:'Data Helix'}]]},
+atap:{bg:'atap',loc:'Atap Menara Helix',x:[['Bima','Jangan mendekat! Aku melihatmu membunuh Arga.'],['Nara','(dari komunikator) Arga? Kau sudah menemukan kakakku?'],['','Drone pembersih Helix naik dari bawah. Apa yang akan kau lakukan dengan wajah ini?']],
+ c:[['Akui semuanya pada Nara','jujur',{}],['Siarkan data Helix ke seluruh kota','bebas',{butuh:'Data Helix'}],['Bungkam Bima, tetap jadi Arga','topeng',{}],['Lindungi Bima dari drone','korban',{hp:-50}]]},
+jujur:{bg:'atap',loc:'Akhir: Pengakuan',end:1,x:[['Arga','Aku bukan dia. Aku yang mengambil hidupnya.'],['','Nara menangis lama. Bima selamat. Kau menyerahkan diri, sebagai dirimu sendiri untuk pertama kalinya.']]},
+bebas:{bg:'atap',loc:'Akhir: Cermin Pecah',end:1,x:[['','Seluruh Nusa Vanta melihat Proyek Cermin. Helix runtuh. Bima bersaksi, termasuk tentangmu. Kau pergi tanpa wajah pinjaman.']]},
+topeng:{bg:'kantor',loc:'Akhir: Topeng',end:1,x:[['','Kau melapor: Bima tak ditemukan. Nara percaya. Setiap pagi, pria di cermin menatapmu dan tidak berkedip bersamaan.']]},
+korban:{bg:'atap',loc:'Akhir: Perisai',end:1,x:[['','Kau menahan tembakan drone. Bima lolos membawa kebenaran. Ucapan terakhirmu memakai suaramu sendiri, yang belum pernah kau dengar.']]},
+mati:{bg:'jalan',loc:'Akhir: Padam',end:1,x:[['','Tubuhmu berhenti berfungsi. Hujan menghapus wajah yang kau pinjam.']]},
+telat:{bg:'jalan',loc:'Akhir: Fajar',end:1,x:[['','Pukul 06.00. Pembersihan dimulai. Bima lenyap, dan jawabannya ikut hilang.']]}
+};
+
+const $=i=>document.getElementById(i);
+let st,cur,i,menit,left,max,started=false,ac,audio,loop,note='';
+function music(k){
+ clearInterval(loop);if(audio)audio.pause();
+ if(BGM[k]){audio=new Audio(BGM[k]);audio.loop=true;audio.play().catch(()=>{});return}
+ if(!ac)return;const[,f,ms]=MOOD[k],n=[1,1.189,1.498,1.335,1.782,1.498];let j=0;
+ loop=setInterval(()=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=j%4?'sine':'triangle';o.frequency.value=f*n[j++%n.length]/(j%4==1?2:1);g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.08,t+.05);g.gain.exponentialRampToValueAtTime(.001,t+1.2);o.connect(g).connect(ac.destination);o.start();o.stop(t+1.3)},ms);
+}
+function hud(){
+ const m=(1320+Math.floor(menit))%1440,z=n=>String(n).padStart(2,'0');
+ $('hud').innerHTML=`<span>🕒 ${z(m/60|0)}.${z(m%60)}</span><span>❤️ ${st.hp}</span><span>💰 ${st.uang}</span><span>🔎 ${st.petunjuk}</span>`;
+ $('inv').innerHTML='🎒 '+(st.inv.join(', ')||'kosong');
+ if(st.inv.includes('Stimpak')){const b=document.createElement('a');b.textContent='Pakai stimpak';b.href='#';b.onclick=e=>{e.preventDefault();st.hp=Math.min(100,st.hp+40);st.inv.splice(st.inv.indexOf('Stimpak'),1);hud()};$('inv').append(b)}
+}
+function go(k){
+ const old=cur&&S[cur].bg;cur=k;i=0;left=0;const s=S[k];
+ $('scene').style.background=BG[s.bg]?`url('${BG[s.bg]}') center/cover`:`linear-gradient(#0c1022,${MOOD[s.bg][0]})`;
+ $('loc').textContent=s.loc;if(old!=s.bg)music(s.bg);line();
+}
+function line(){
+ const s=S[cur],[who,text]=s.x[i],f=$('face'),name=who||'';
+ f.style.display=who?'grid':'none';f.style.backgroundImage=WAJAH[name]?`url('${WAJAH[name]}')`:'';f.textContent=WAJAH[name]?'':name[0]||'';
+ $('box').innerHTML=`<div id="bar"></div>${note}<p>${who?`<b>${who}:</b> `:''}${text}</p>`;note='';
+ if(i<s.x.length-1)btn('Lanjut',()=>{i++;line()});
+ else if(s.end)btn('Main lagi',start);
+ else{s.c.forEach(c=>{const e=c[2],no=(e.butuh&&!st.inv.includes(e.butuh))||(e.uang<0&&st.uang<-e.uang);btn(c[0]+(no?' (belum bisa)':''),()=>pick(c),no)});max=left=25}
+ hud();
+}
+function btn(t,fn,off){const b=document.createElement('button');b.textContent=t;b.disabled=off;b.onclick=fn;$('box').append(b)}
+function pick([,to,e],late){
+ left=0;st.hp+=e.hp||0;st.uang+=e.uang||0;st.petunjuk+=e.petunjuk||0;menit+=e.menit||15;
+ if(e.dapat&&!st.inv.includes(e.dapat))st.inv.push(e.dapat);
+ const r=[];if(late)r.push('Kamu terlalu lama, keadaan memutuskan untukmu');if(e.hp)r.push('HP '+e.hp);if(e.uang)r.push('Uang '+(e.uang>0?'+':'')+e.uang);if(e.dapat)r.push('Dapat '+e.dapat);if(e.petunjuk)r.push('Petunjuk bertambah');
+ note=r.length?`<p><i>${r.join(' · ')}</i></p>`:'';
+ go(st.hp<=0?'mati':menit>=480&&!S[to].end?'telat':to);
+}
+function start(){st={hp:100,uang:100,petunjuk:0,inv:[]};menit=0;cur=null;note='';go('awal')}
+setInterval(()=>{
+ if(!started||S[cur].end)return;
+ menit+=.05; /* 1 detik = setengah menit game */
+ if(menit>=480){go('telat');return}
+ if(left>0){left-=.1;const b=$('bar');if(b)b.style.width=left/max*100+'%';
+  if(left<=0){const ok=S[cur].c.filter(c=>!c[2].butuh&&!(c[2].uang<0));const c=ok[ok.length-1];pick([c[0],c[1],{...c[2],hp:(c[2].hp||0)-5}],true)}}
+ if(Math.round(menit*20)%10==0)hud();
+},100);
+$('box').innerHTML='<h2>Cermin Hujan</h2><p>Kota Nusa Vanta, 2089. Waktu terus berjalan, dan setiap keputusan berakibat.</p>';
+btn('Mulai penyelidikan',()=>{try{ac=new AudioContext()}catch(e){}started=true;start()});
+</script></body></html>
